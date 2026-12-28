@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tabula Lagrangiana by Artixels — axParticleDisplay (WebGL2 / WebGPU)</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23050a0e'/%3E%3Ccircle cx='10' cy='10' r='2.5' fill='%2300e5ff'/%3E%3Ccircle cx='21' cy='12' r='2' fill='%2300e5ff'/%3E%3Ccircle cx='14' cy='21' r='2.5' fill='%2300e5ff'/%3E%3Ccircle cx='23' cy='22' r='1.8' fill='%2300e5ff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --accent: #00e5ff;
+        --accent-bright: #38f3ff;
+        --accent-dim: rgba(0, 229, 255, 0.14);
+        --accent-mid: rgba(0, 229, 255, 0.36);
+        --bg: #05090d;
+        --surface: #091118;
+        --surface-2: #0d1822;
+        --border: rgba(0, 229, 255, 0.28);
+        --border-subtle: rgba(0, 229, 255, 0.13);
+        --text: #dff8ff;
+        --text-muted: #78a3b3;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Satoshi", system-ui, -apple-system, sans-serif;
+        font-size: 14px;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .mono {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      }
+
+      .app {
+        max-width: 1220px;
+        margin: 0 auto;
+        padding: 18px 20px 36px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      /* Header */
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--accent);
+        line-height: 1;
+      }
+
+      .brand-link {
+        color: inherit;
+        text-decoration: none;
+        border-bottom: 1px solid rgba(0, 229, 255, 0.45);
+        transition: color 0.15s, border-color 0.15s, text-shadow 0.15s;
+      }
+
+      .brand-link:hover {
+        color: var(--accent-bright);
+        border-bottom-color: var(--accent-bright);
+        text-shadow: 0 0 8px rgba(0, 229, 255, 0.45);
+      }
+
+      .brand .tag {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        color: var(--text-muted);
+        border: 1px solid var(--border);
+        padding: 2px 7px;
+        border-radius: 3px;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .pill-group {
+        display: inline-flex;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        overflow: hidden;
+        background: var(--surface);
+      }
+
+      .pill-btn {
+        background: transparent;
+        border: 0;
+        color: var(--text-muted);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        padding: 5px 9px;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s;
+      }
+
+      .pill-btn:hover {
+        color: var(--text);
+      }
+
+      .pill-btn[aria-pressed="true"] {
+        background: var(--accent-dim);
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      /* Main Grid */
+      .main-grid {
+        display: grid;
+        grid-template-columns: minmax(320px, 1.15fr) minmax(300px, 0.85fr);
+        gap: 14px;
+        align-items: start;
+      }
+
+      @media (max-width: 900px) {
+        .main-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--border-subtle);
+        background: var(--surface-2);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11.5px;
+      }
+
+      .panel-head .title {
+        color: var(--accent);
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+
+      .panel-head .meta {
+        color: var(--text-muted);
+        font-size: 11px;
+      }
+
+      .canvas-wrap {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+
+      #stippleCanvas {
+        width: 100%;
+        max-width: 540px;
+        aspect-ratio: 1 / 1;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: #05090d;
+        display: block;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        transition: border-color 0.15s;
+      }
+
+      #stippleCanvas:hover {
+        border-color: var(--accent);
+      }
+
+      #stippleCanvas.dragging {
+        cursor: grabbing;
+        border-color: var(--accent-bright);
+      }
+
+      .status-row {
+        width: 100%;
+        max-width: 540px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .status-row strong {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      /* Right Column: Inputs + Controls */
+      .side-col {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .thumb-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding: 10px 12px 12px;
+      }
+
+      .asset-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 12px 0;
+      }
+
+      .asset-bar-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .btn-sm {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10.5px;
+        line-height: 1.2;
+        padding: 5px 8px;
+        border-radius: 4px;
+        cursor: pointer;
+        user-select: none;
+        transition: background 0.15s, border-color 0.15s, color 0.15s;
+      }
+
+      .btn-sm:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .btn-sm.accent,
+      .btn-sm[aria-pressed="true"] {
+        background: var(--accent-dim);
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .btn-sm:disabled,
+      .pill-btn:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+        pointer-events: none;
+      }
+
+      .asset-light-row {
+        padding: 0 12px 11px;
+      }
+
+      .sr-only-input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      .buf-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .buf-label {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10.5px;
+        color: var(--text-muted);
+      }
+
+      .panel.drop-active {
+        border-color: var(--accent-bright);
+        box-shadow: 0 0 0 1px var(--accent-bright) inset;
+      }
+
+      .thumb-card {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .thumb-card canvas {
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        border: 1px solid var(--border-subtle);
+        border-radius: 4px;
+        background: #000;
+        display: block;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        transition: border-color 0.15s;
+      }
+
+      .thumb-card canvas:hover {
+        border-color: var(--accent);
+      }
+
+      .thumb-card canvas.dragging {
+        cursor: grabbing;
+        border-color: var(--accent-bright);
+      }
+
+      .thumb-card span {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10.5px;
+        color: var(--text-muted);
+      }
+
+      .label-focus {
+        color: var(--accent-bright) !important;
+        font-weight: 600;
+        text-shadow: 0 0 8px rgba(0, 229, 255, 0.35);
+      }
+
+      .label-dof {
+        background: linear-gradient(90deg, #00f0ff 0%, #38c8e0 48%, #738f9c 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent !important;
+        font-weight: 600;
+      }
+
+      .controls-body {
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .btn-row {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr 1fr;
+        gap: 8px;
+      }
+
+      .btn {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11.5px;
+        padding: 7px 10px;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: background 0.15s, border-color 0.15s, color 0.15s;
+      }
+
+      .btn:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .btn.primary {
+        background: var(--accent-dim);
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .slider-row {
+        display: grid;
+        grid-template-columns: 132px 1fr 56px;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+      }
+
+      .slider-row label {
+        color: var(--text-muted);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+      }
+
+      .slider-row input[type="range"] {
+        width: 100%;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .slider-row .val {
+        text-align: right;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        color: var(--accent);
+      }
+
+      .preset-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .preset-row label {
+        color: var(--text-muted);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+      }
+
+      .error-banner {
+        display: none;
+        padding: 9px 12px;
+        border: 1px solid #ff5555;
+        background: rgba(255, 85, 85, 0.12);
+        color: #ff9999;
+        border-radius: 4px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+      }
+
+      .api-box {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 8px 12px;
+      }
+
+      .api-box summary {
+        cursor: pointer;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11.5px;
+        color: var(--accent);
+      }
+
+      .api-box pre {
+        margin: 10px 0 4px;
+        padding: 10px;
+        background: var(--bg);
+        border: 1px solid var(--border-subtle);
+        border-radius: 4px;
+        overflow-x: auto;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11.5px;
+        color: var(--text);
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <h1>Tabula Lagrangiana by <a href="https://x.com/artixels" target="_blank" rel="noopener noreferrer" class="brand-link">Artixels</a></h1>
+          <span class="tag">axParticleDisplay v1.0.0 · API v1 · WEBGL2 / WEBGPU</span>
+        </div>
+        <div class="header-actions">
+          <div class="pill-group" role="group" aria-label="GPU backend">
+            <button class="pill-btn" data-engine-pick="webgl2" aria-pressed="true">WEBGL2</button>
+            <button class="pill-btn" data-engine-pick="webgpu" aria-pressed="false">WEBGPU</button>
+          </div>
+          <div class="pill-group" role="group" aria-label="Display polarity">
+            <button class="pill-btn" data-canvas-theme="bw" aria-pressed="false">B ON W</button>
+            <button class="pill-btn" data-canvas-theme="wb" aria-pressed="false">W ON B</button>
+            <button class="pill-btn" data-canvas-theme="cyan" aria-pressed="true">CYAN</button>
+          </div>
+        </div>
+      </header>
+
+      <div id="errorBanner" class="error-banner"></div>
+
+      <section class="main-grid">
+        <!-- Left: Live Stipple Output -->
+        <div class="panel">
+          <div class="panel-head">
+            <span class="title">STIPPLE OUTPUT · DRAG ROTATE · SCROLL TRACK</span>
+            <span id="backendMeta" class="meta">BACKEND: WEBGL2</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas
+              id="stippleCanvas"
+              width="540"
+              height="540"
+              title="Drag to rotate · Scroll to track in/out"
+            ></canvas>
+            <div class="status-row">
+              <span>ITER <strong id="statIter">0</strong></span>
+              <span>PARTICLES <strong id="statCount">4096</strong></span>
+              <span>STEP <strong id="statMs">0.0 ms</strong></span>
+              <span>DOMAIN <strong>PERIODIC [-1,1]²</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Asset (RGB+Z Loader) & Simulation Controls -->
+        <div class="side-col">
+          <div id="assetPanel" class="panel">
+            <div class="panel-head">
+              <span id="assetTitle" class="title">ASSET · TORUS KNOT (256 × 256)</span>
+              <span class="meta">DRAG ROTATE · SCROLL TRACK</span>
+            </div>
+            <div class="asset-bar">
+              <div class="asset-bar-left">
+                <label id="btnLoadAsset" for="assetFileInput" class="btn-sm accent" role="button" tabindex="0" title="Browse for a .obj, .gltf, or .glb file">LOAD ASSET</label>
+                <div class="pill-group" role="group" aria-label="Active 3D asset">
+                  <button id="btnUseLoaded" class="pill-btn" type="button" aria-pressed="false" disabled title="Load an .obj / .gltf / .glb file first">.OBJ / .GLTF</button>
+                  <button id="btnLoadKnot" class="pill-btn" type="button" aria-pressed="true" title="Switch to built-in Torus Knot">TORUS KNOT</button>
+                </div>
+                <div class="buf-group">
+                  <span class="buf-label">UP</span>
+                  <div class="pill-group" role="group" aria-label="Asset up axis">
+                    <button class="pill-btn" data-up-pick="x" aria-pressed="false" title="Treat X as Up (+90° around Z)">X</button>
+                    <button class="pill-btn" data-up-pick="y" aria-pressed="true" title="Treat Y as Up (default)">Y</button>
+                    <button class="pill-btn" data-up-pick="z" aria-pressed="false" title="Treat Z as Up (-90° around X)">Z</button>
+                  </div>
+                </div>
+                <input
+                  id="assetFileInput"
+                  type="file"
+                  multiple
+                  class="sr-only-input"
+                />
+              </div>
+              <div class="buf-group">
+                <span class="buf-label">BUFFER</span>
+                <div class="pill-group" role="group" aria-label="Buffer dimension">
+                  <button class="pill-btn" data-res-pick="128" aria-pressed="false">128</button>
+                  <button class="pill-btn" data-res-pick="256" aria-pressed="true">256</button>
+                  <button class="pill-btn" data-res-pick="512" aria-pressed="false">512</button>
+                  <button class="pill-btn" data-res-pick="1024" aria-pressed="false">1024</button>
+                </div>
+              </div>
+            </div>
+            <div class="thumb-grid">
+              <div class="thumb-card">
+                <canvas id="rgbThumb" width="256" height="256" title="Drag to rotate · Scroll to track in/out · Drop .obj / .gltf / .glb"></canvas>
+                <span>RGB Buffer (drag / scroll)</span>
+              </div>
+              <div class="thumb-card">
+                <canvas id="zThumb" width="256" height="256" title="Drag to rotate · Scroll to track in/out · Drop .obj / .gltf / .glb"></canvas>
+                <span id="zMetaLabel">Z-Buffer (cyan = in-focus falloff)</span>
+              </div>
+            </div>
+            <div class="asset-light-row">
+              <div class="slider-row">
+                <label for="slLight">LIGHT INTENSITY</label>
+                <input id="slLight" type="range" min="0" max="2.5" step="0.05" value="0.65" />
+                <span id="valLight" class="val">0.65</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <span class="title">2.5D FIELD & VERLET INTEGRATION CONTROLS</span>
+              <span class="meta">LIVE GPU UPDATE</span>
+            </div>
+            <div class="controls-body">
+              <div class="btn-row">
+                <button id="btnRun" class="btn primary">PAUSE</button>
+                <button id="btnStep" class="btn">STEP +10</button>
+                <button id="btnReset" class="btn">RESET</button>
+              </div>
+
+              <div class="preset-row">
+                <label>PARTICLES</label>
+                <div class="pill-group" role="group" aria-label="Particle count">
+                  <button class="pill-btn" data-n-pick="512" aria-pressed="false">512</button>
+                  <button class="pill-btn" data-n-pick="1024" aria-pressed="false">1024</button>
+                  <button class="pill-btn" data-n-pick="2048" aria-pressed="false">2048</button>
+                  <button class="pill-btn" data-n-pick="4096" aria-pressed="true">4096</button>
+                  <button class="pill-btn" data-n-pick="8192" aria-pressed="false">8192</button>
+                </div>
+              </div>
+
+              <div class="slider-row">
+                <label for="slFocus" class="label-focus">FOCUS DEPTH</label>
+                <input id="slFocus" type="range" min="0" max="1" step="0.01" value="0.25" />
+                <span id="valFocus" class="val">0.25</span>
+              </div>
+
+              <div class="slider-row">
+                <label for="slDof" class="label-dof">DOF STRENGTH</label>
+                <input id="slDof" type="range" min="0" max="0.15" step="0.002" value="0.03" />
+                <span id="valDof" class="val">0.030</span>
+              </div>
+
+              <div class="slider-row">
+                <label for="slWhite">WHITE REPULSION</label>
+                <input id="slWhite" type="range" min="0" max="1.5" step="0.05" value="0.35" />
+                <span id="valWhite" class="val">0.35</span>
+              </div>
+
+              <div class="slider-row">
+                <label for="slCharge">PARTICLE CHARGE</label>
+                <input id="slCharge" type="range" min="0.1" max="1.5" step="0.05" value="0.40" />
+                <span id="valCharge" class="val">0.40</span>
+              </div>
+
+              <div class="slider-row">
+                <label for="slSustain">MOMENTUM SUSTAIN</label>
+                <input id="slSustain" type="range" min="0.50" max="0.99" step="0.01" value="0.95" />
+                <span id="valSustain" class="val">0.95</span>
+              </div>
+
+              <div class="slider-row">
+                <label for="slDMax">MAX STEP (dMax)</label>
+                <input id="slDMax" type="range" min="0.0005" max="0.015" step="0.0005" value="0.004" />
+                <span id="valDMax" class="val">0.0040</span>
+              </div>
+
+              <div class="slider-row">
+                <label for="slDot">DOT RADIUS (px)</label>
+                <input id="slDot" type="range" min="0.8" max="3.5" step="0.1" value="1.6" />
+                <span id="valDot" class="val">1.6</span>
+              </div>
+
+              <button id="btnExport" class="btn">EXPORT PARTICLE POSITIONS (JSON)</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <details class="api-box">
+        <summary>Library API — axParticleDisplay.js v1.0.0 (Standalone WebGL2 / WebGPU ES Module)</summary>
+        <pre><code>import { AxParticleDisplay, VERSION, API_VERSION } from './axParticleDisplay.js';
+
+const display = new AxParticleDisplay({ backend: 'webgl2' }); // or 'webgpu' | 'auto'
+await display.init();
+
+display.setField({ width, height, rgb, zBuffer }); // rgb: Uint8Array[W*H*3], zBuffer: Float32Array[W*H]
+display.setParams({
+  numParticles: 4096,
+  chargeFP: 0.4,
+  focus: 0.25,
+  dofScale: 0.03,
+  whiteRepulsion: 0.35,
+  sustain: 0.95,
+  dMax: 0.004,
+});
+await display.reset();
+
+await display.step(10);                        // Verlet integration steps on GPU
+await display.setBackend('webgpu');            // live switch preserving particle state
+const { positions, iteration } = await display.getPositions(); // Float32Array[N * 2] in [0, 1]</code></pre>
+      </details>
+    </div>
+
+    <script type="module">
+      import { AxParticleDisplay, VERSION, API_VERSION } from './axParticleDisplay.js';
+      import { NanoRGBZRenderer, SAMPLE_MODELS, SHADING } from './nanoRGBZ.js';
+
+      const $ = (id) => document.getElementById(id);
+      const stippleCanvas = $('stippleCanvas');
+      const stippleCtx = stippleCanvas.getContext('2d');
+      const rgbThumb = $('rgbThumb');
+      const rgbCtx = rgbThumb.getContext('2d');
+      const zThumb = $('zThumb');
+      const zCtx = zThumb.getContext('2d');
+      const assetPanel = $('assetPanel');
+      const assetTitle = $('assetTitle');
+      const assetFileInput = $('assetFileInput');
+      const errorBanner = $('errorBanner');
+
+      let stippler = null;
+      let assetRenderer = null;
+      let running = true;
+      let gpuQueue = Promise.resolve();
+      let frameInFlight = false;
+      let canvasTheme = 'cyan'; // 'bw' | 'wb' | 'cyan'
+      let dotRadius = 1.6;
+      let lastResult = null;
+      let currentField = null;
+      let currentAssetName = 'TORUS KNOT';
+      let activeAssetSource = 'knot'; // 'knot' | 'loaded'
+      let lastLoadedAsset = null; // { name, sceneIR, baseSnapshot, upAxis }
+      let bufferDim = 256;
+      let upAxis = 'y'; // 'x' | 'y' | 'z' (quick-fix selector)
+      let baseSceneSnapshot = null;
+      let currentFocus = 0.25;
+      let currentDof = 0.03;
+      let currentLightIntensity = 0.65;
+      let orbitYaw = 0.48;
+      let orbitPitch = 0.52;
+      let orbitDistance = 4.5;
+
+      function enqueue(fn) {
+        const next = gpuQueue.then(fn, fn);
+        gpuQueue = next;
+        return next;
+      }
+
+      function showError(msg) {
+        errorBanner.textContent = msg;
+        errorBanner.style.display = 'block';
+      }
+
+      function clearError() {
+        errorBanner.style.display = 'none';
+      }
+
+      function updateAssetHeader() {
+        assetTitle.textContent = `ASSET · ${currentAssetName.toUpperCase()} (${bufferDim} × ${bufferDim})`;
+      }
+
+      /* ── Render Reference Thumbnails (RGB + Chromatic DOF Falloff Z-Buffer) ── */
+      function drawThumbnails(field, focusNorm = currentFocus, dofStrength = currentDof) {
+        const { width, height, rgb, zBuffer, zMin, zMax } = field;
+        if (rgbThumb.width !== width || rgbThumb.height !== height) {
+          rgbThumb.width = width;
+          rgbThumb.height = height;
+          zThumb.width = width;
+          zThumb.height = height;
+        }
+        const rgbImg = rgbCtx.createImageData(width, height);
+        const zImg = zCtx.createImageData(width, height);
+        const lo = Number.isFinite(zMin) ? zMin : 0;
+        const hi = Number.isFinite(zMax) && zMax > lo ? zMax : lo + 1;
+        const span = Math.max(1e-5, hi - lo);
+        const sigma = dofStrength <= 0.0005 ? 10.0 : 0.0085 / dofStrength;
+
+        for (let i = 0; i < width * height; i++) {
+          rgbImg.data[i * 4] = rgb[i * 3];
+          rgbImg.data[i * 4 + 1] = rgb[i * 3 + 1];
+          rgbImg.data[i * 4 + 2] = rgb[i * 3 + 2];
+          rgbImg.data[i * 4 + 3] = 255;
+
+          const z = zBuffer[i];
+          if (Number.isFinite(z)) {
+            const zn = Math.max(0, Math.min(1, (z - lo) / span));
+            const base = 1 - zn;
+            const g = Math.round((0.12 + base * 0.78) * 255);
+            const dd = Math.abs(zn - focusNorm);
+            const chroma = Math.exp(-Math.pow(dd / sigma, 2));
+
+            const cyanR = 0;
+            const cyanG = Math.round(130 + base * 125);
+            const cyanB = Math.round(150 + base * 105);
+
+            zImg.data[i * 4] = Math.round(g * (1 - chroma) + cyanR * chroma);
+            zImg.data[i * 4 + 1] = Math.round(g * (1 - chroma) + cyanG * chroma);
+            zImg.data[i * 4 + 2] = Math.round(g * (1 - chroma) + cyanB * chroma);
+            zImg.data[i * 4 + 3] = 255;
+          } else {
+            zImg.data[i * 4] = 6;
+            zImg.data[i * 4 + 1] = 11;
+            zImg.data[i * 4 + 2] = 16;
+            zImg.data[i * 4 + 3] = 255;
+          }
+        }
+        rgbCtx.putImageData(rgbImg, 0, 0);
+        zCtx.putImageData(zImg, 0, 0);
+      }
+
+      function updateUpAxisButtons() {
+        document.querySelectorAll('[data-up-pick]').forEach((b) =>
+          b.setAttribute('aria-pressed', String(b.dataset.upPick === upAxis))
+        );
+      }
+
+      function updateAssetSourceButtons() {
+        const btnLoaded = $('btnUseLoaded');
+        const btnKnot = $('btnLoadKnot');
+        btnLoaded.disabled = !lastLoadedAsset;
+        btnLoaded.setAttribute('aria-pressed', String(activeAssetSource === 'loaded'));
+        btnKnot.setAttribute('aria-pressed', String(activeAssetSource === 'knot'));
+        btnLoaded.title = lastLoadedAsset
+          ? `Switch to last loaded asset: ${lastLoadedAsset.name}`
+          : 'Load an .obj / .gltf / .glb file first';
+      }
+
+      /** Snapshot original unrotated positions/normals/centerOffset for lossless X/Y/Z up-axis switching. */
+      function createSceneSnapshot(ir) {
+        if (!ir || !ir.meshes) return null;
+        return {
+          meshes: ir.meshes.map((m) => ({
+            positions: m.positions ? new Float32Array(m.positions) : null,
+            normals: m.normals ? new Float32Array(m.normals) : null,
+          })),
+          centerOffset: ir.centerOffset ? [...ir.centerOffset] : [0, 0, 0],
+        };
+      }
+
+      function snapshotBaseSceneIR(ir) {
+        baseSceneSnapshot = createSceneSnapshot(ir);
+      }
+
+      /** Apply exact right-handed 90° rotation from original snapshot so X, Y, or Z becomes vertical (+Y). */
+      function applyUpAxisToSceneIR(ir, axis) {
+        if (!ir || !ir.meshes || !baseSceneSnapshot) return;
+        const transformVec = (src, dst) => {
+          if (!src || !dst) return;
+          for (let i = 0; i < src.length; i += 3) {
+            const x = src[i], y = src[i + 1], z = src[i + 2];
+            if (axis === 'z') {
+              // Z-UP -> Y-UP (-90° around X): (x, z, -y)
+              dst[i] = x; dst[i + 1] = z; dst[i + 2] = -y;
+            } else if (axis === 'x') {
+              // X-UP -> Y-UP (+90° around Z): (-y, x, z)
+              dst[i] = -y; dst[i + 1] = x; dst[i + 2] = z;
+            } else {
+              // Y-UP (identity)
+              dst[i] = x; dst[i + 1] = y; dst[i + 2] = z;
+            }
+          }
+        };
+        for (let mi = 0; mi < ir.meshes.length; mi++) {
+          transformVec(baseSceneSnapshot.meshes[mi].positions, ir.meshes[mi].positions);
+          transformVec(baseSceneSnapshot.meshes[mi].normals, ir.meshes[mi].normals);
+        }
+        const [ox, oy, oz] = baseSceneSnapshot.centerOffset;
+        if (axis === 'z') ir.centerOffset = [ox, oz, -oy];
+        else if (axis === 'x') ir.centerOffset = [-oy, ox, oz];
+        else ir.centerOffset = [ox, oy, oz];
+      }
+
+      /* ── Render Active 3D Asset into RGB + Z-Buffer and Feed axParticleDisplay ── */
+      async function renderAssetAndUpdateField() {
+        assetRenderer.setCamera({
+          yaw: orbitYaw,
+          pitch: orbitPitch,
+          distance: orbitDistance,
+          near: Math.max(0.05, orbitDistance - 3.2),
+          far: orbitDistance + 3.2,
+        });
+        const out = await assetRenderer.render();
+        currentField = {
+          width: out.width,
+          height: out.height,
+          rgb: out.rgb,
+          zBuffer: out.zBuffer,
+          zMin: out.zMin,
+          zMax: out.zMax,
+        };
+        updateAssetHeader();
+        drawThumbnails(currentField, currentFocus, currentDof);
+        if (stippler) {
+          stippler.setField(currentField);
+        }
+      }
+
+      /* ── Render Particle Positions Float32Array onto 2D Canvas ── */
+      function drawParticles(res) {
+        const w = stippleCanvas.width;
+        const h = stippleCanvas.height;
+
+        if (canvasTheme === 'bw') {
+          stippleCtx.fillStyle = '#faf8f4';
+          stippleCtx.fillRect(0, 0, w, h);
+          stippleCtx.fillStyle = '#111417';
+        } else if (canvasTheme === 'wb') {
+          stippleCtx.fillStyle = '#05090d';
+          stippleCtx.fillRect(0, 0, w, h);
+          stippleCtx.fillStyle = '#f2f7fa';
+        } else {
+          stippleCtx.fillStyle = '#05090d';
+          stippleCtx.fillRect(0, 0, w, h);
+          stippleCtx.fillStyle = '#00e5ff';
+        }
+
+        const pos = res.positions;
+        const n = res.numParticles;
+        const r = dotRadius;
+        stippleCtx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const x = pos[i * 2] * w;
+          const y = pos[i * 2 + 1] * h;
+          stippleCtx.moveTo(x + r, y);
+          stippleCtx.arc(x, y, r, 0, Math.PI * 2);
+        }
+        stippleCtx.fill();
+
+        $('statIter').textContent = String(res.iteration);
+        $('statCount').textContent = String(res.numParticles);
+        $('statMs').textContent = `${res.stepMs.toFixed(1)} ms`;
+        $('backendMeta').textContent = `BACKEND: ${res.backend.toUpperCase()}`;
+      }
+
+      function advanceAndDraw(steps = 4) {
+        if (!stippler) return Promise.resolve();
+        return enqueue(async () => {
+          try {
+            await stippler.step(steps);
+            lastResult = await stippler.getPositions();
+            drawParticles(lastResult);
+          } catch (err) {
+            running = false;
+            $('btnRun').textContent = 'RUN';
+            $('btnRun').classList.remove('primary');
+            showError(`Simulation error: ${err.message}`);
+          }
+        });
+      }
+
+      function loop() {
+        if (running && stippler && !frameInFlight) {
+          frameInFlight = true;
+          advanceAndDraw(4).finally(() => {
+            frameInFlight = false;
+            requestAnimationFrame(loop);
+          });
+        } else {
+          requestAnimationFrame(loop);
+        }
+      }
+
+      /* ── UI Bindings ── */
+      function bindSlider(id, valId, key, digits = 2, onExtra = null) {
+        const el = $(id);
+        const out = $(valId);
+        el.addEventListener('input', () => {
+          const v = parseFloat(el.value);
+          out.textContent = v.toFixed(digits);
+          if (stippler) stippler.setParams({ [key]: v });
+          if (onExtra) onExtra(v);
+        });
+      }
+
+      bindSlider('slFocus', 'valFocus', 'focus', 2, (v) => {
+        currentFocus = v;
+        if (currentField) drawThumbnails(currentField, currentFocus, currentDof);
+      });
+      bindSlider('slDof', 'valDof', 'dofScale', 3, (v) => {
+        currentDof = v;
+        if (currentField) drawThumbnails(currentField, currentFocus, currentDof);
+      });
+      bindSlider('slWhite', 'valWhite', 'whiteRepulsion', 2);
+      bindSlider('slCharge', 'valCharge', 'chargeFP', 2);
+      bindSlider('slSustain', 'valSustain', 'sustain', 2);
+      bindSlider('slDMax', 'valDMax', 'dMax', 4);
+
+      /* ── Asset Loader (.obj / .gltf / .glb), Last-Loaded Switch & Buffer Resolution ── */
+      async function handleAssetFiles(files) {
+        const fileArray = files ? Array.from(files) : [];
+        if (!fileArray.length || !assetRenderer) return;
+        clearError();
+        enqueue(async () => {
+          try {
+            const info = await assetRenderer.loadFiles(fileArray);
+            const loadedName = (info && info.name) || fileArray[0].name;
+            currentAssetName = loadedName;
+            activeAssetSource = 'loaded';
+            snapshotBaseSceneIR(assetRenderer.sceneIR);
+            upAxis = 'y';
+            lastLoadedAsset = {
+              name: loadedName,
+              sceneIR: assetRenderer.sceneIR,
+              baseSnapshot: baseSceneSnapshot,
+              upAxis: 'y',
+            };
+            updateUpAxisButtons();
+            updateAssetSourceButtons();
+            orbitYaw = 0.48;
+            orbitPitch = 0.36;
+            assetRenderer.autoFitCamera();
+            orbitDistance = assetRenderer.orbit.distance;
+            await renderAssetAndUpdateField();
+          } catch (err) {
+            showError(`Asset load failed: ${err.message}`);
+          }
+        });
+      }
+
+      // Keyboard accessibility for the native <label for="assetFileInput"> file trigger
+      $('btnLoadAsset').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          assetFileInput.click();
+        }
+      });
+      assetFileInput.addEventListener('change', (e) => {
+        handleAssetFiles(e.target.files);
+        e.target.value = '';
+      });
+
+      // Switch back to the last loaded .obj/.gltf/.glb asset without re-opening the file picker
+      $('btnUseLoaded').addEventListener('click', () => {
+        if (!assetRenderer || !lastLoadedAsset || activeAssetSource === 'loaded') return;
+        clearError();
+        enqueue(async () => {
+          try {
+            activeAssetSource = 'loaded';
+            currentAssetName = lastLoadedAsset.name;
+            baseSceneSnapshot = lastLoadedAsset.baseSnapshot;
+            upAxis = lastLoadedAsset.upAxis || 'y';
+            assetRenderer.sceneIR = lastLoadedAsset.sceneIR;
+            applyUpAxisToSceneIR(assetRenderer.sceneIR, upAxis);
+            if (assetRenderer.activeBackend) {
+              assetRenderer.activeBackend.uploadScene(assetRenderer.sceneIR);
+            }
+            updateUpAxisButtons();
+            updateAssetSourceButtons();
+            orbitYaw = 0.48;
+            orbitPitch = 0.36;
+            assetRenderer.autoFitCamera();
+            orbitDistance = assetRenderer.orbit.distance;
+            await renderAssetAndUpdateField();
+          } catch (err) {
+            showError(`Restore loaded asset failed: ${err.message}`);
+          }
+        });
+      });
+
+      $('btnLoadKnot').addEventListener('click', () => {
+        if (!assetRenderer) return;
+        clearError();
+        enqueue(async () => {
+          try {
+            await assetRenderer.loadOBJText(SAMPLE_MODELS['torus-knot'].build(), 'Torus Knot');
+            currentAssetName = 'TORUS KNOT';
+            activeAssetSource = 'knot';
+            snapshotBaseSceneIR(assetRenderer.sceneIR);
+            upAxis = 'y';
+            updateUpAxisButtons();
+            updateAssetSourceButtons();
+            orbitYaw = 0.48;
+            orbitPitch = 0.52;
+            assetRenderer.autoFitCamera();
+            orbitDistance = assetRenderer.orbit.distance;
+            await renderAssetAndUpdateField();
+          } catch (err) {
+            showError(`Torus Knot reload failed: ${err.message}`);
+          }
+        });
+      });
+
+      // UP: X | Y | Z quick-fix selector (lossless 90° rotation from original loaded scene IR)
+      document.querySelectorAll('[data-up-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextAxis = btn.dataset.upPick;
+          if (!assetRenderer || !assetRenderer.sceneIR || nextAxis === upAxis) return;
+          clearError();
+          upAxis = nextAxis;
+          if (activeAssetSource === 'loaded' && lastLoadedAsset) {
+            lastLoadedAsset.upAxis = upAxis;
+          }
+          updateUpAxisButtons();
+          enqueue(async () => {
+            try {
+              applyUpAxisToSceneIR(assetRenderer.sceneIR, upAxis);
+              if (assetRenderer.activeBackend) {
+                assetRenderer.activeBackend.uploadScene(assetRenderer.sceneIR);
+              }
+              await renderAssetAndUpdateField();
+            } catch (err) {
+              showError(`Up-axis switch failed (${upAxis.toUpperCase()}): ${err.message}`);
+            }
+          });
+        });
+      });
+
+      // Light Intensity slider (live RGB buffer + particle field update)
+      $('slLight').addEventListener('input', (e) => {
+        currentLightIntensity = parseFloat(e.target.value);
+        $('valLight').textContent = currentLightIntensity.toFixed(2);
+        if (!assetRenderer) return;
+        assetRenderer.setLightIntensity(currentLightIntensity);
+        if (!camRafPending) {
+          camRafPending = true;
+          requestAnimationFrame(scheduleAssetCameraUpdate);
+        }
+      });
+
+      // Drag-and-drop .obj / .gltf / .glb onto Asset panel or Particle window
+      [assetPanel, stippleCanvas].forEach((dropEl) => {
+        ['dragenter', 'dragover'].forEach((ev) => {
+          dropEl.addEventListener(ev, (e) => {
+            e.preventDefault();
+            assetPanel.classList.add('drop-active');
+          });
+        });
+        ['dragleave', 'drop'].forEach((ev) => {
+          dropEl.addEventListener(ev, (e) => {
+            e.preventDefault();
+            assetPanel.classList.remove('drop-active');
+          });
+        });
+        dropEl.addEventListener('drop', (e) => {
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            handleAssetFiles(e.dataTransfer.files);
+          }
+        });
+      });
+
+      // Buffer dimension selector: 128 | 256 | 512 | 1024
+      document.querySelectorAll('[data-res-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextDim = parseInt(btn.dataset.resPick, 10);
+          document.querySelectorAll('[data-res-pick]').forEach((b) =>
+            b.setAttribute('aria-pressed', String(b === btn))
+          );
+          if (!assetRenderer || nextDim === bufferDim) return;
+          bufferDim = nextDim;
+          enqueue(async () => {
+            try {
+              assetRenderer.setResolution(bufferDim, bufferDim);
+              await renderAssetAndUpdateField();
+            } catch (err) {
+              showError(`Buffer resize failed (${bufferDim}): ${err.message}`);
+            }
+          });
+        });
+      });
+
+      /* ── Drag-to-Rotate & Scroll-to-Track on Particle Window + RGB/Z Thumbnails ── */
+      let dragState = null;
+      let camRafPending = false;
+      function scheduleAssetCameraUpdate() {
+        camRafPending = false;
+        if (!assetRenderer) return;
+        enqueue(async () => {
+          await renderAssetAndUpdateField();
+        });
+      }
+
+      [stippleCanvas, rgbThumb, zThumb].forEach((canvas) => {
+        canvas.addEventListener('pointerdown', (e) => {
+          dragState = { x: e.clientX, y: e.clientY, el: canvas };
+          canvas.classList.add('dragging');
+          canvas.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          if (!dragState) return;
+          const dx = e.clientX - dragState.x;
+          const dy = e.clientY - dragState.y;
+          dragState.x = e.clientX;
+          dragState.y = e.clientY;
+          const sens = dragState.el === stippleCanvas ? 0.0085 : 0.012;
+          orbitYaw -= dx * sens;
+          orbitPitch = Math.max(-1.45, Math.min(1.45, orbitPitch + dy * sens));
+          if (!camRafPending) {
+            camRafPending = true;
+            requestAnimationFrame(scheduleAssetCameraUpdate);
+          }
+        });
+        const endDrag = (e) => {
+          if (!dragState) return;
+          dragState.el.classList.remove('dragging');
+          if (dragState.el.hasPointerCapture && dragState.el.hasPointerCapture(e.pointerId)) {
+            dragState.el.releasePointerCapture(e.pointerId);
+          }
+          dragState = null;
+        };
+        canvas.addEventListener('pointerup', endDrag);
+        canvas.addEventListener('pointercancel', endDrag);
+
+        canvas.addEventListener(
+          'wheel',
+          (e) => {
+            e.preventDefault();
+            const factor = Math.exp(e.deltaY * 0.0012);
+            orbitDistance = Math.max(1.2, Math.min(16.0, orbitDistance * factor));
+            if (!camRafPending) {
+              camRafPending = true;
+              requestAnimationFrame(scheduleAssetCameraUpdate);
+            }
+          },
+          { passive: false }
+        );
+      });
+
+      $('slDot').addEventListener('input', (e) => {
+        dotRadius = parseFloat(e.target.value);
+        $('valDot').textContent = dotRadius.toFixed(1);
+        if (lastResult) drawParticles(lastResult);
+      });
+
+      $('btnRun').addEventListener('click', () => {
+        running = !running;
+        $('btnRun').textContent = running ? 'PAUSE' : 'RUN';
+        $('btnRun').classList.toggle('primary', running);
+      });
+
+      $('btnStep').addEventListener('click', async () => {
+        running = false;
+        $('btnRun').textContent = 'RUN';
+        $('btnRun').classList.remove('primary');
+        await advanceAndDraw(10);
+      });
+
+      $('btnReset').addEventListener('click', () => {
+        if (!stippler) return;
+        enqueue(async () => {
+          await stippler.reset();
+          lastResult = await stippler.getPositions();
+          drawParticles(lastResult);
+        });
+      });
+
+      $('btnExport').addEventListener('click', () => {
+        if (!lastResult) return;
+        const payload = {
+          apiVersion: lastResult.apiVersion,
+          libraryVersion: lastResult.libraryVersion,
+          backend: lastResult.backend,
+          asset: currentAssetName,
+          bufferDimension: bufferDim,
+          iteration: lastResult.iteration,
+          numParticles: lastResult.numParticles,
+          positions: Array.from(lastResult.positions, (v) => Number(v.toFixed(5))),
+        };
+        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `ax-particle-display-${lastResult.numParticles}-iter${lastResult.iteration}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      });
+
+      document.querySelectorAll('[data-n-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const n = parseInt(btn.dataset.nPick, 10);
+          document.querySelectorAll('[data-n-pick]').forEach((b) =>
+            b.setAttribute('aria-pressed', String(b === btn))
+          );
+          if (!stippler) return;
+          enqueue(async () => {
+            stippler.setParams({ numParticles: n });
+            await stippler.reset();
+            lastResult = await stippler.getPositions();
+            drawParticles(lastResult);
+          });
+        });
+      });
+
+      document.querySelectorAll('[data-engine-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.enginePick;
+          if (!stippler) return;
+          clearError();
+          enqueue(async () => {
+            try {
+              await stippler.setBackend(target);
+              document.querySelectorAll('[data-engine-pick]').forEach((b) =>
+                b.setAttribute('aria-pressed', String(b.dataset.enginePick === stippler.backendName))
+              );
+              lastResult = await stippler.getPositions();
+              drawParticles(lastResult);
+            } catch (err) {
+              showError(`Backend switch failed (${target}): ${err.message}`);
+            }
+          });
+        });
+      });
+
+      document.querySelectorAll('[data-canvas-theme]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          canvasTheme = btn.dataset.canvasTheme;
+          document.querySelectorAll('[data-canvas-theme]').forEach((b) =>
+            b.setAttribute('aria-pressed', String(b === btn))
+          );
+          if (lastResult) drawParticles(lastResult);
+        });
+      });
+
+      /* ── Boot ── */
+      try {
+        const support = await AxParticleDisplay.probeBackends();
+
+        assetRenderer = new NanoRGBZRenderer({
+          width: bufferDim,
+          height: bufferDim,
+          background: [1, 1, 1],
+          backend: 'webgl2',
+        });
+        await assetRenderer.init();
+        assetRenderer.setShadingMode(SHADING.LIT);
+        assetRenderer.setLightIntensity(currentLightIntensity);
+        await assetRenderer.loadOBJText(SAMPLE_MODELS['torus-knot'].build(), 'Torus Knot');
+        snapshotBaseSceneIR(assetRenderer.sceneIR);
+        assetRenderer.autoFitCamera();
+        orbitDistance = assetRenderer.orbit.distance;
+
+        stippler = new AxParticleDisplay({
+          backend: 'webgl2',
+          params: {
+            numParticles: 4096,
+            chargeFP: 0.4,
+            focus: currentFocus,
+            dofScale: currentDof,
+            whiteRepulsion: 0.35,
+            sustain: 0.95,
+            dMax: 0.004,
+            fieldResolution: 96,
+          },
+        });
+        await stippler.init();
+        await renderAssetAndUpdateField();
+        await stippler.reset();
+        await stippler.step(12);
+        lastResult = await stippler.getPositions();
+        drawParticles(lastResult);
+
+        window.__axParticleDisplay = {
+          display: stippler,
+          assetRenderer,
+          support,
+          version: VERSION,
+          apiVersion: API_VERSION,
+          getLastResult: () => lastResult,
+          getBufferDim: () => bufferDim,
+          advanceAndDraw,
+        };
+        requestAnimationFrame(loop);
+      } catch (err) {
+        showError(`Initialization error: ${err.message}`);
+      }
+    </script>
+  </body>
+</html>
